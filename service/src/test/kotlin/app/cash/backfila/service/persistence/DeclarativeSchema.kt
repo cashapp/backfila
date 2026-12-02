@@ -17,6 +17,12 @@ import java.util.concurrent.TimeUnit
  * counter, followed by `;`. The versioned files stay the source of truth: change the schema by
  * adding a versioned file, then regenerate the declarative files with [REGENERATE_COMMAND].
  *
+ * The files describe a fresh MySQL 8 database, so an existing install can differ from them. The
+ * versioned files name no character set, so each table takes its database's default. Tables built
+ * on MySQL 5.7 with `explicit_defaults_for_timestamp=OFF` have `NOT NULL` timestamps where these
+ * files have `NULL`. Diff against the live schema before adopting the files for an existing
+ * install.
+ *
  * Everything here runs against the MySQL the rest of the test suite uses (root on
  * localhost:3306) and works in scratch databases it drops and recreates.
  */

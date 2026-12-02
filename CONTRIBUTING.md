@@ -42,6 +42,13 @@ on localhost:3306 accepting `root` with an empty password:
 gradle :service:regenerateDeclarativeSchema
 ```
 
+The declarative files describe a fresh MySQL 8 database, and a long-lived install can differ
+from them. The versioned files name no character set, so each table takes its database's default,
+which the files record as `utf8mb4_0900_ai_ci`. Tables built on MySQL 5.7 can also differ: with
+`explicit_defaults_for_timestamp=OFF`, 5.7's default, a `TIMESTAMP` column added without `NULL`
+(such as `services.last_registered_at`) was created `NOT NULL`. Before adopting the files for an
+existing install, diff them against its live schema.
+
 
  [1]: https://spreadsheets.google.com/spreadsheet/viewform?formkey=dDViT2xzUHAwRkI3X3k5Z0lQM091OGc6MQ&ndplr=1
  [2]: https://github.com/Kotlin/binary-compatibility-validator
