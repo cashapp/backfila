@@ -93,7 +93,7 @@ internal class EmbeddedBackfillRun<B : Backfill>(
     if (response.batches.isEmpty()) {
       cursor.done = true
     } else {
-      cursor.previousEndKey = response.batches.map { it.batch_range.end }.maxOrNull()
+      cursor.previousEndKey = response.batches.last().batch_range.end
       response.batches.onEach {
         precomputeMatchingCount += it.matching_record_count
         precomputeScannedCount += it.scanned_record_count
