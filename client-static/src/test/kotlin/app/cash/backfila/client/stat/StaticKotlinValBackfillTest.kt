@@ -87,6 +87,20 @@ class StaticKotlinValBackfillTest {
   }
 
   @Test
+  fun `precompute advances the cursor past keys that do not sort as bytes`() {
+    // Keys are serialized as decimal strings, so the batch ending at "10" sorts before the one
+    // ending at "8" as bytes. The cursor has to follow batch order, not byte order.
+    val run = backfila.createWetRun<SaucesBackfill>()
+    run.batchSize = 2
+    run.scanSize = 10
+
+    run.precomputeRemaining()
+
+    assertThat(run.precomputeMatchingCount).isEqualTo(10L)
+    assertThat(run.precomputeScannedCount).isEqualTo(10L)
+  }
+
+  @Test
   fun `validation failures`() {
     with(SoftAssertions()) {
       this.assertThatCode {
