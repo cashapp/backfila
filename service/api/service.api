@@ -733,6 +733,10 @@ public final class app/cash/backfila/service/listener/SlackHelper : app/cash/bac
 	public fun runStarted (Lmisk/hibernate/Id;Ljava/lang/String;)V
 }
 
+public final class app/cash/backfila/service/metrics/BackfillPendingWorkMetricsModule : misk/inject/KAbstractModule {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+}
+
 public abstract interface annotation class app/cash/backfila/service/persistence/BackfilaDb : java/lang/annotation/Annotation {
 }
 
