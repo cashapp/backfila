@@ -112,6 +112,12 @@ class DbRunPartition() : DbUnsharded<DbRunPartition>, DbTimestampedEntity {
   var backfilled_matching_record_count: Long = 0
 
   @Column
+  internal var precompute_idle_since: Instant? = null
+
+  @Column
+  internal var execution_idle_since: Instant? = null
+
+  @Column
   var scanned_records_per_minute: Long? = null
 
   @Column
@@ -135,8 +141,46 @@ class DbRunPartition() : DbUnsharded<DbRunPartition>, DbTimestampedEntity {
 
   fun backfillRange() = KeyRange(pkey_range_start, pkey_range_end)
 
+  internal fun updateCheckpoints(now: Instant, partialExecutionAt: Instant? = null, update: () -> Unit) {
+    val previousPrecompute = precomputing_pkey_cursor
+    val previousComputedScanned = computed_scanned_record_count
+    val previousComputedMatching = computed_matching_record_count
+    val previousExecution = pkey_cursor
+    val previousBackfilledScanned = backfilled_scanned_record_count
+    val previousBackfilledMatching = backfilled_matching_record_count
+    val executionWasPending = hasExecutionWork()
+
+    update()
+
+    precompute_idle_since = when {
+      precomputing_done -> null
+      precompute_idle_since == null || previousPrecompute != precomputing_pkey_cursor ||
+        previousComputedScanned != computed_scanned_record_count ||
+        previousComputedMatching != computed_matching_record_count -> now
+      else -> precompute_idle_since
+    }
+    val previousExecutionIdleSince = execution_idle_since
+    execution_idle_since = when {
+      !hasExecutionWork() -> null
+      previousExecutionIdleSince == null || !executionWasPending || previousExecution != pkey_cursor ||
+        previousBackfilledScanned != backfilled_scanned_record_count ||
+        previousBackfilledMatching != backfilled_matching_record_count -> now
+      partialExecutionAt != null -> maxOf(previousExecutionIdleSince, partialExecutionAt)
+      else -> previousExecutionIdleSince
+    }
+  }
+
+  private fun hasExecutionWork() = executionWorkPending(
+    precomputing_done,
+    computed_matching_record_count,
+    backfilled_matching_record_count,
+  )
+
   fun clearLease() {
     this.lease_token = null
     this.lease_expires_at = Instant.ofEpochSecond(1L)
   }
 }
+
+internal fun executionWorkPending(precomputeDone: Boolean, computedMatching: Long, backfilledMatching: Long): Boolean =
+  precomputeDone || computedMatching > backfilledMatching

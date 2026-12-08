@@ -64,18 +64,34 @@ Visit the UI at http://localhost:8080/
 The backfila client must be installed in your services to expose their backfill code.
 It also provides the batching mechanism and templates for common types of backfills.
 
-## Pending work metric
+## Backfill progress metrics
 
-Install `BackfillPendingWorkMetricsModule(service, variant, backfillName)` alongside
-`BackfilaServiceModule` to monitor one exact registration. The module reads persisted
-progress every minute and exports the `backfill_runs_with_pending_work` gauge. A
-running, non-dry-run backfill counts once if it has a running partition with an
-unfinished precompute scan or pending matching records.
+Backfila reads persisted progress every minute for all running, non-dry-run backfills.
+It counts each run once per phase across its running partitions. The precompute phase
+has work until its scan finishes. The execution phase has work when matching records
+remain or when a precomputed partition is still open.
 
-The gauge has one label set per Backfila instance. Use the maximum across replicas in
-your metrics backend because each replica reads the same database. A successful read
-with no pending work reports zero. A failed read omits the sample until the next
-successful read.
+- `backfill_runs_with_pending_work` counts runs with work in each phase.
+- `backfill_runs_with_stalled_work` counts pending runs with at least one partition
+  that went 15 minutes without progress in that phase.
+- `backfill_oldest_pending_work_age_seconds` shows the longest time since a pending
+  phase began or last advanced.
+- `backfill_progress_scan_success` is 1 after a complete scan and 0 on failure.
+  An incomplete scan clears the other samples. A complete scan with no work reports zero.
+
+Use the maximum across replicas that read the same database. The gauges use only
+the fixed `precompute` and `execution` phase labels. Each sweep reads up to 10,000
+running partition candidates in pages of 500, plus one row to detect overflow. It
+stops paging when it reaches the five-second sweep budget. Open
+`/backfill-progress/stalled` as an authenticated dashboard user to find the affected run links. Follow
+`next_after_partition_id` as `after_partition_id` to continue through the results,
+even if one page has no stalled partitions.
+
+Starting or resuming a run resets its idle age. For legacy partitions without a saved
+phase timestamp, the age starts at the later of the run and partition row updates.
+That can delay stall detection while an old runner still renews its lease. The new
+runner saves phase timestamps with its existing checkpoints, including progress on
+split batches.
 
 ## Connectors
 Connectors can be installed to provide a way to connect to your services.
