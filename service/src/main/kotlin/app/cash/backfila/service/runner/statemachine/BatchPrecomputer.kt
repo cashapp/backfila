@@ -71,8 +71,10 @@ class BatchPrecomputer(
         if (response.batches.isEmpty()) {
           backfillRunner.factory.transacter.transaction { session ->
             val dbRunPartition = session.load(backfillRunner.partitionId)
-            dbRunPartition.precomputing_done = true
-            updateProgress(dbRunPartition)
+            dbRunPartition.updateCheckpoints(backfillRunner.factory.clock.instant()) {
+              dbRunPartition.precomputing_done = true
+              updateProgress(dbRunPartition)
+            }
 
             session.save(
               DbEventLog(

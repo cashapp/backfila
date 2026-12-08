@@ -780,6 +780,8 @@ class BackfillRunnerTest {
       remainingRange = followup1.batch_range.newBuilder()
         .end(newEnd.toString().encodeUtf8())
         .build()
+      fakeClock.add(30, TimeUnit.SECONDS)
+      val splitProgressAt = fakeClock.instant()
       fakeBackfilaClientServiceClient.runBatchResponses.send(
         Result.success(RunBatchResponse.Builder().remaining_batch_range(remainingRange).build()),
       )
@@ -793,8 +795,12 @@ class BackfillRunnerTest {
       // Cursor hasn't been updated yet
       delay(EXTEND_LEASE_PERIOD.toMillis())
       assertThat(getSinglePartitionCursor(runner)).isNull()
+      transacter.transaction { session ->
+        assertThat(session.load(runner.partitionId).execution_idle_since).isEqualTo(splitProgressAt)
+      }
 
       // But that second follow up fails
+      fakeClock.add(10, TimeUnit.SECONDS)
       fakeBackfilaClientServiceClient.runBatchResponses.send(
         Result.success(
           RunBatchResponse.Builder()
@@ -812,6 +818,9 @@ class BackfillRunnerTest {
       // Cursor hasn't been updated yet
       delay(EXTEND_LEASE_PERIOD.toMillis())
       assertThat(getSinglePartitionCursor(runner)).isNull()
+      transacter.transaction { session ->
+        assertThat(session.load(runner.partitionId).execution_idle_since).isEqualTo(splitProgressAt)
+      }
 
       // Batch is done
       fakeBackfilaClientServiceClient.runBatchResponses.send(
