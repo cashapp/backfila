@@ -64,6 +64,19 @@ Visit the UI at http://localhost:8080/
 The backfila client must be installed in your services to expose their backfill code.
 It also provides the batching mechanism and templates for common types of backfills.
 
+## Pending work metric
+
+Install `BackfillPendingWorkMetricsModule(service, variant, backfillName)` alongside
+`BackfilaServiceModule` to monitor one exact registration. The module reads persisted
+progress every minute and exports the `backfill_runs_with_pending_work` gauge. A
+running, non-dry-run backfill counts once if it has a running partition with an
+unfinished precompute scan or pending matching records.
+
+The gauge has one label set per Backfila instance. Use the maximum across replicas in
+your metrics backend because each replica reads the same database. A successful read
+with no pending work reports zero. A failed read omits the sample until the next
+successful read.
+
 ## Connectors
 Connectors can be installed to provide a way to connect to your services.
 The included default connectors are HTTPS and Envoy. Add custom connectors using Guice map binding.
