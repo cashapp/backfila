@@ -1,5 +1,6 @@
 package app.cash.backfila.client.jooq
 
+import app.cash.backfila.client.internal.BackfillOperatorFactory
 import app.cash.backfila.client.jooq.config.ClientJooqTestingModule
 import app.cash.backfila.client.jooq.config.CompoundKey
 import app.cash.backfila.client.jooq.config.IdRecorder
@@ -12,7 +13,10 @@ import app.cash.backfila.client.jooq.gen.tables.references.WIDGETS
 import app.cash.backfila.client.testing.assertThat as testingAssertThat
 import app.cash.backfila.embedded.Backfila
 import app.cash.backfila.embedded.BackfillRun
+import app.cash.backfila.protos.clientservice.GetNextBatchRangeRequest
+import app.cash.backfila.protos.clientservice.PrepareBackfillRequest
 import jakarta.inject.Inject
+import kotlin.reflect.jvm.jvmName
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
 import misk.time.FakeClock
@@ -50,6 +54,9 @@ class MiskJooqBackfillTests {
 
   @Inject
   private lateinit var tokenGenerator: TokenGenerator
+
+  @Inject
+  private lateinit var operatorFactory: BackfillOperatorFactory
 
   @ParameterizedTest(name = "empty table test - {0}")
   @MethodSource("app.cash.backfila.client.jooq.MiskJooqBackfillTestProviders#emptyTable")
@@ -426,6 +433,41 @@ class MiskJooqBackfillTests {
     assertThat(wetRun.backfill.idsRanDry).isEmpty()
 
     assertThat(dryRun.backfill.idsRanDry).containsExactlyElementsOf(wetRun.backfill.idsRanWet)
+  }
+
+  @Test
+  fun expiredComputeTimeLimitStillReturnsTheFirstBatch() {
+    transacter.transaction("expiredComputeTimeLimitStillReturnsTheFirstBatch") { session ->
+      repeat(3) {
+        session.newRecord(MENU).apply { name = "chicken" }.store()
+      }
+    }
+    val operator = operatorFactory.create(JooqMenuTestBackfill::class.jvmName)
+    val prepareResponse = operator.prepareBackfill(
+      PrepareBackfillRequest.Builder()
+        .backfill_name(operator.name())
+        .dry_run(true)
+        .build(),
+    )
+    val partition = prepareResponse.partitions.single()
+
+    val response = operator.getNextBatchRange(
+      GetNextBatchRangeRequest.Builder()
+        .backfill_id("expired-compute-time-limit")
+        .partition_name(partition.partition_name)
+        .backfill_range(partition.backfill_range)
+        .parameters(prepareResponse.parameters)
+        .batch_size(10L)
+        .scan_size(100L)
+        .compute_count_limit(10L)
+        .compute_time_limit_ms(0L)
+        .precomputing(false)
+        .dry_run(true)
+        .build(),
+    )
+
+    assertThat(response.batches).isNotEmpty()
+    assertThat(response.batches.first().matching_record_count).isEqualTo(3L)
   }
 
   @Test
