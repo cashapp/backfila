@@ -47,6 +47,7 @@ class EditPartitionCursorAction @Inject constructor(
     val partitionName = partition.name
     val cursorSnapshot = partition.pkey_cursor
     val rangeEnd = partition.pkey_end
+    val rangeEndEditable = isRangeEndEditable(rangeEnd, backfill.unit)
 
     return Response(
       dashboardPageLayout.newBuilder()
@@ -75,7 +76,7 @@ class EditPartitionCursorAction @Inject constructor(
                   }
                   div("mt-2 text-sm text-yellow-700") {
                     p {
-                      +"Moving the cursor can skip or repeat records. Lowering the range end excludes later records. Use the client's key format and range-end convention."
+                      +"Moving the cursor can skip or repeat records. Lowering the range end excludes later records. The end is not checked against the start or the cursor: an end at or before the cursor completes the partition, and an end before the start completes it without processing any records. Use the client's key format and range-end convention."
                     }
                   }
                 }
@@ -141,11 +142,11 @@ class EditPartitionCursorAction @Inject constructor(
                       name = "new_range_end"
                       attributes["id"] = "new_range_end"
                       placeholder = rangeEnd ?: "No range end"
-                      disabled = rangeEnd == null
+                      disabled = !rangeEndEditable
                     }
                   }
                   p("mt-2 text-sm text-gray-500") {
-                    +"Leave blank to keep the current end. Changing the end restarts counting over the new range when resumed. Only partitions with an existing UTF-8 end support this edit."
+                    +"Leave blank to keep the current end. Changing the end restarts counting over the new range when resumed. Only partitions with an existing UTF-8 end support this edit. The end cannot be edited for backfills measured in segments (DynamoDB) or bytes (S3)."
                   }
                 }
 
@@ -165,8 +166,15 @@ class EditPartitionCursorAction @Inject constructor(
     )
   }
 
+  private fun isRangeEndEditable(rangeEnd: String?, unit: String?) =
+    rangeEnd != null &&
+      UTF8_REPLACEMENT_CHARACTER !in rangeEnd &&
+      EditPartitionCursorHandlerAction.supportsRangeEndEdit(unit)
+
   companion object {
     private const val PATH = "/backfills/{id}/partitions/{partitionId}/edit-cursor"
+    private const val UTF8_REPLACEMENT_CHARACTER = '\uFFFD'
+
     fun path(id: Long, partitionId: Long) = PATH
       .replace("{id}", id.toString())
       .replace("{partitionId}", partitionId.toString())

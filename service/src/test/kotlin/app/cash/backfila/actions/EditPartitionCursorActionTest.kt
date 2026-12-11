@@ -16,7 +16,9 @@ import app.cash.backfila.protos.service.ConfigureServiceRequest
 import app.cash.backfila.protos.service.CreateBackfillRequest
 import app.cash.backfila.service.persistence.BackfilaDb
 import app.cash.backfila.service.persistence.BackfillState
+import app.cash.backfila.service.persistence.DbEventLog
 import app.cash.backfila.service.persistence.DbRunPartition
+import app.cash.backfila.service.persistence.EventLogQuery
 import app.cash.backfila.service.persistence.RunPartitionQuery
 import com.google.inject.Module
 import jakarta.inject.Inject
@@ -40,6 +42,8 @@ import misk.testing.MiskTestModule
 import misk.time.FakeClock
 import misk.web.FakeHttpCall
 import misk.web.HttpCall
+import misk.web.Response
+import misk.web.ResponseBody
 import misk.web.dashboard.BaseDashboardModule
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okio.Buffer
@@ -123,7 +127,7 @@ class EditPartitionCursorActionTest {
       val snapshotInput = Regex("""<input\b[^>]*\bname="range_end_snapshot"[^>]*>""").find(html)!!.value
 
       assertThat(endValue.orEmpty()).isEmpty()
-      assertThat(endInput).contains("""placeholder="17701296"""")
+      assertThat(endInput).contains("""placeholder="17701296"""").doesNotContain("disabled")
       assertThat(snapshotInput).contains("""type="hidden"""", """value="17701296"""")
     }
   }
@@ -192,6 +196,7 @@ class EditPartitionCursorActionTest {
       val response = editPartitionCursorHandlerAction.get(id, partitionId, "499", "9000")
 
       assertThat(response.statusCode).isEqualTo(200)
+      assertThat(bodyOf(response)).contains("Current cursor: 500, current range end: 17701296.")
       assertThat(cursorOf(id)).isEqualTo("500")
     }
   }
@@ -521,6 +526,131 @@ class EditPartitionCursorActionTest {
     }
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = ["Segments", "Bytes"])
+  fun `refuses a range end edit for clients whose range is not a key range`(unit: String) {
+    val id = createPausedBackfill("only", unit)
+
+    inScope {
+      val response = editPartitionCursorHandlerAction.get(id, onlyPartitionId(id), "", "500", "9000", "17701296")
+
+      assertThat(response.statusCode).isEqualTo(200)
+      assertThat(cursorOf(id)).isNull()
+      assertThat(rangeEndOf(id)).isEqualTo("17701296")
+    }
+  }
+
+  @Test
+  fun `allows a range end edit for clients that bound batches by key`() {
+    val id = createPausedBackfill("only", "Items")
+
+    inScope {
+      val response = editPartitionCursorHandlerAction.get(id, onlyPartitionId(id), "", null, "9000", "17701296")
+
+      assertThat(response.statusCode).isEqualTo(303)
+      assertThat(rangeEndOf(id)).isEqualTo("9000")
+    }
+  }
+
+  @Test
+  fun `form disables the range end for clients whose range is not a key range`() {
+    val id = createPausedBackfill("only", "Segments")
+
+    inScope {
+      assertThat(newRangeEndInput(id)).contains("disabled")
+    }
+  }
+
+  @Test
+  fun `form disables the range end when the stored end is not valid utf8`() {
+    val id = createPausedBackfill("only")
+
+    inScope {
+      withPartition(onlyPartitionId(id)) { it.pkey_range_end = ByteString.of(0xFF.toByte(), 0xFE.toByte()) }
+
+      assertThat(newRangeEndInput(id)).contains("disabled")
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = [" 9000", "9000 ", "9000\n"])
+  fun `rejects a range end with surrounding whitespace`(newEnd: String) {
+    val id = createPausedBackfill("only")
+
+    inScope {
+      val response = editPartitionCursorHandlerAction.get(id, onlyPartitionId(id), "", null, newEnd, "17701296")
+
+      assertThat(response.statusCode).isEqualTo(200)
+      assertThat(rangeEndOf(id)).isEqualTo("17701296")
+    }
+  }
+
+  @Test
+  fun `rejects a cursor with surrounding whitespace`() {
+    val id = createPausedBackfill("only")
+
+    inScope {
+      val response = editPartitionCursorHandlerAction.get(id, onlyPartitionId(id), "", " 500")
+
+      assertThat(response.statusCode).isEqualTo(200)
+      assertThat(cursorOf(id)).isNull()
+    }
+  }
+
+  @Test
+  fun `accepts a range end before the range start`() {
+    val id = createPausedBackfill("only")
+
+    inScope {
+      val response = editPartitionCursorHandlerAction.get(id, onlyPartitionId(id), "", null, "0", "17701296")
+
+      assertThat(response.statusCode).isEqualTo(303)
+      assertThat(rangeEndOf(id)).isEqualTo("0")
+    }
+  }
+
+  @Test
+  fun `records who edited the partition and what changed`() {
+    val id = createPausedBackfill("only")
+
+    inScope {
+      editPartitionCursorHandlerAction.get(id, onlyPartitionId(id), "", "500", "9000", "17701296")
+    }
+
+    val edit = configChangesOf(id).single()
+    assertThat(edit.user).isEqualTo("molly")
+    assertThat(edit.partition_id).isEqualTo(Id<DbRunPartition>(onlyPartitionId(id)))
+    assertThat(edit.message).isEqualTo(
+      "edited partition only: cursor null -> 500, range end 17701296 -> 9000 (recount restarted)",
+    )
+  }
+
+  @Test
+  fun `an edit that changes nothing records no event`() {
+    val id = createPausedBackfill("only")
+
+    inScope {
+      editPartitionCursorHandlerAction.get(id, onlyPartitionId(id), "", null, "17701296", "17701296")
+    }
+
+    assertThat(configChangesOf(id)).isEmpty()
+  }
+
+  private fun configChangesOf(id: Long) = transacter.transaction { session ->
+    queryFactory.newQuery<EventLogQuery>()
+      .backfillRunId(Id(id))
+      .list(session)
+      .filter { it.type == DbEventLog.Type.CONFIG_CHANGE }
+  }
+
+  private fun newRangeEndInput(id: Long): String {
+    val html = bodyOf(editPartitionCursorAction.get(id, onlyPartitionId(id)))
+    return Regex("""<input\b[^>]*\bname="new_range_end"[^>]*>""").find(html)!!.value
+  }
+
+  private fun bodyOf(response: Response<ResponseBody>) =
+    Buffer().also { response.body.writeTo(it) }.readUtf8()
+
   private fun onlyPartitionId(id: Long) = getBackfillStatusAction.status(id).partitions.single().id
 
   private fun cursorOf(id: Long) = getBackfillStatusAction.status(id).partitions.single().pkey_cursor
@@ -552,7 +682,7 @@ class EditPartitionCursorActionTest {
       block(partition)
     }
 
-  private fun createPausedBackfill(partitionName: String): Long {
+  private fun createPausedBackfill(partitionName: String, unit: String? = null): Long {
     scope.fakeCaller(service = "deep-fryer") {
       configureServiceAction.configureService(
         ConfigureServiceRequest.Builder()
@@ -560,7 +690,7 @@ class EditPartitionCursorActionTest {
             listOf(
               ConfigureServiceRequest.BackfillData(
                 "ChickenSandwich", "Description", listOf(), null,
-                null, false, null, null,
+                null, false, null, unit,
               ),
             ),
           )
