@@ -10,6 +10,7 @@ import app.cash.backfila.client.HttpCallbackConnectorProvider
 import app.cash.backfila.dashboard.BackfilaDashboardModule
 import app.cash.backfila.dashboard.BackfilaWebActionsModule
 import app.cash.backfila.service.listener.BackfilaListenerModule
+import app.cash.backfila.service.metrics.BackfillPendingWorkMetricsService
 import app.cash.backfila.service.persistence.BackfilaPersistenceModule
 import app.cash.backfila.service.runner.BackfillRunnerLoggingSetupProvider
 import app.cash.backfila.service.runner.BackfillRunnerNoLoggingSetupProvider
@@ -21,6 +22,8 @@ import com.google.common.util.concurrent.ThreadFactoryBuilder
 import com.google.inject.Provides
 import jakarta.inject.Singleton
 import java.util.concurrent.Executors
+import misk.ReadyService
+import misk.ServiceModule
 import misk.config.ConfigModule
 import misk.inject.KAbstractModule
 import misk.security.authz.AccessAnnotationEntry
@@ -53,6 +56,7 @@ class BackfilaServiceModule(
     install(ServiceWebActionsModule())
 
     install(RunnerSchedulerServiceModule())
+    install(ServiceModule<BackfillPendingWorkMetricsService>().dependsOn<ReadyService>())
 
     newMapBinder<String, BackfilaCallbackConnectorProvider>(ForConnectors::class)
       .addBinding(Connectors.HTTP)

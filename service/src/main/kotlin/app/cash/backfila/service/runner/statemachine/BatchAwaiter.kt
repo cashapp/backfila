@@ -7,6 +7,7 @@ import app.cash.backfila.service.persistence.DbEventLog
 import app.cash.backfila.service.persistence.DbRunPartition
 import app.cash.backfila.service.runner.BackfillRunner
 import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,8 @@ class BatchAwaiter(
   private var backfilledMatchingRecordCount: Long = backfillRunner.metadata.backfilledMatchingRecordCount
   private var scannedRecordsPerMinute: Long? = null
   private var matchingRecordsPerMinute: Long? = null
+  internal var lastPartialProgressAt: Instant? = null
+    private set
 
   // TODO on shutdown can this wait for all rpcs to finish, with a ~5s time bound?
   fun run(
@@ -78,6 +81,10 @@ class BatchAwaiter(
             // A successfully processed range within a batch counts as a successful RPC for the
             // purposes of resetting the count of consecutive failures.
             backfillRunner.onRpcSuccess()
+            // Record progress on a split range without changing the cursor used to resume the batch.
+            if (response.remaining_batch_range != remainingBatch.batch_range) {
+              lastPartialProgressAt = backfillRunner.factory.clock.instant()
+            }
 
             // If the client reported real counts for this partial chunk, record them now. Each RPC
             // of a split batch carries only the records it processed, so we must accumulate per-RPC
@@ -125,6 +132,7 @@ class BatchAwaiter(
             scannedRateCounter.add(initialBatch.scanned_record_count)
 
             pkeyCursor = initialBatch.batch_range.end
+            lastPartialProgressAt = null
             backfilledScannedRecordCount += initialBatch.scanned_record_count
             backfilledMatchingRecordCount += initialBatch.matching_record_count
             scannedRecordsPerMinute = scannedRateCounter.projectedRate()

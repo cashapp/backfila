@@ -166,8 +166,10 @@ class BackfillRunner private constructor(
       // We save state here instead of in the actors to avoid excessive writes.
       // This state is saved for when the runner loses the lease and another runner takes it over.
       // Therefore it is sufficient to save it every so often rather than after every operation.
-      batchPrecomputer.updateProgress(dbRunPartition)
-      batchAwaiter.updateProgress(dbRunPartition)
+      dbRunPartition.updateCheckpoints(factory.clock.instant(), batchAwaiter.lastPartialProgressAt) {
+        batchPrecomputer.updateProgress(dbRunPartition)
+        batchAwaiter.updateProgress(dbRunPartition)
+      }
 
       // Now that state is stored, check if we should exit.
       if (dbRunPartition.run_state != BackfillState.RUNNING) {
