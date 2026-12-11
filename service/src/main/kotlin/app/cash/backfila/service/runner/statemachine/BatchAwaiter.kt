@@ -52,7 +52,8 @@ class BatchAwaiter(
       } catch (e: ClosedReceiveChannelException) {
         // Completing stops the runner, including its precomputer. A range edit can restart
         // counting behind an already-finished scan, so let it persist the new totals first.
-        while (!backfillRunner.metadata.precomputingDone) {
+        backfillRunner.scanFinished = true
+        while (!backfillRunner.metadata.precomputingDone && !backfillRunner.precomputingAbandoned) {
           delay(EXTEND_LEASE_PERIOD.toMillis())
         }
         logger.info { "No more batches to await, completed ${backfillRunner.logLabel()}" }
@@ -140,7 +141,7 @@ class BatchAwaiter(
               val remaining = (
                 backfillRunner.metadata.computedMatchingRecordCount -
                   backfilledMatchingRecordCount
-                )
+                ).coerceAtLeast(0L)
               val etaMinutes = remaining.toDouble() / matchingRecordsPerMinute!!
               val etaMillis = etaMinutes * 60 * 1000
               backfillRunner.factory.metrics.eta

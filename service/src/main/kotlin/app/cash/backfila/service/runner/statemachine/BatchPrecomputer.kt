@@ -69,21 +69,7 @@ class BatchPrecomputer(
         backfillRunner.onRpcSuccess()
 
         if (response.batches.isEmpty()) {
-          backfillRunner.factory.transacter.transaction { session ->
-            val dbRunPartition = session.load(backfillRunner.partitionId)
-            dbRunPartition.precomputing_done = true
-            updateProgress(dbRunPartition)
-
-            session.save(
-              DbEventLog(
-                backfillRunner.backfillRunId,
-                partition_id = backfillRunner.partitionId,
-                type = DbEventLog.Type.STATE_CHANGE,
-                message = "precomputing complete",
-              ),
-            )
-          }
-          logger.info { "Precomputing completed for ${backfillRunner.logLabel()}" }
+          markPrecomputingDone()
           break
         }
 
@@ -99,10 +85,31 @@ class BatchPrecomputer(
         logger.info(e) {
           "Rpc failure when precomputing next batch for ${backfillRunner.logLabel()}"
         }
-        backfillRunner.onRpcFailure(e, "precomputing batch", stopwatch.elapsed())
+        backfillRunner.onPrecomputeFailure(e, stopwatch.elapsed())
+        if (backfillRunner.precomputingAbandoned) {
+          break
+        }
       }
     }
     logger.info { "BatchPrecomputer stopped ${backfillRunner.logLabel()}" }
+  }
+
+  private fun markPrecomputingDone() {
+    backfillRunner.factory.transacter.transaction { session ->
+      val dbRunPartition = session.load(backfillRunner.partitionId)
+      dbRunPartition.precomputing_done = true
+      updateProgress(dbRunPartition)
+
+      session.save(
+        DbEventLog(
+          backfillRunner.backfillRunId,
+          partition_id = backfillRunner.partitionId,
+          type = DbEventLog.Type.STATE_CHANGE,
+          message = "precomputing complete",
+        ),
+      )
+    }
+    logger.info { "Precomputing completed for ${backfillRunner.logLabel()}" }
   }
 
   fun updateProgress(dbRunPartition: DbRunPartition) {

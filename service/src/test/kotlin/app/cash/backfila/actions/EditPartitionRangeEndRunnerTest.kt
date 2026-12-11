@@ -32,6 +32,7 @@ import app.cash.backfila.service.scheduler.LeaseHunter
 import app.cash.backfila.ui.pages.BackfillShowAction
 import com.google.inject.Module
 import jakarta.inject.Inject
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,6 +46,7 @@ import misk.inject.toKey
 import misk.scope.ActionScope
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
+import misk.time.FakeClock
 import misk.web.FakeHttpCall
 import misk.web.HttpCall
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -84,6 +86,8 @@ class EditPartitionRangeEndRunnerTest {
   @Inject lateinit var scope: ActionScope
 
   @Inject lateinit var backfillShowAction: BackfillShowAction
+
+  @Inject lateinit var clock: FakeClock
 
   @Inject @BackfilaDb
   lateinit var transacter: Transacter
@@ -139,18 +143,7 @@ class EditPartitionRangeEndRunnerTest {
   @Test
   fun `a runner waiting for recounting can still be paused`() {
     val runner = createRunner(cursor = 299)
-    pause(runner)
-    runner.clearLease()
-    val response = inScope {
-      editPartitionCursorHandlerAction.get(
-        runner.backfillRunId.id, runner.partitionId.id, "299", null, "199", "1000",
-      )
-    }
-    assertThat(response.statusCode).isEqualTo(303)
-    scope.fakeCaller(user = "molly") {
-      startBackfillAction.start(runner.backfillRunId.id, StartBackfillRequest())
-    }
-    val resumedRunner = leaseHunter.hunt().single()
+    val resumedRunner = narrowEndAndResume(runner, cursor = 299)
     fakeClient.dontBlockGetNextBatch()
     fakeClient.dontBlockRunBatch()
     fakeClient.beforeGetNextBatchRange = { request ->
@@ -170,6 +163,51 @@ class EditPartitionRangeEndRunnerTest {
     assertThat(status.state).isEqualTo(BackfillState.PAUSED)
     assertThat(status.partitions.single().state).isEqualTo(BackfillState.PAUSED)
     assertThat(status.partitions.single().precomputing_done).isFalse()
+  }
+
+  @Test
+  fun `completes instead of pausing when recounting keeps failing after every batch ran`() {
+    val runner = createRunner(cursor = 299)
+    val resumedRunner = narrowEndAndResume(runner, cursor = 299)
+    fakeClient.dontBlockGetNextBatch()
+    fakeClient.dontBlockRunBatch()
+    fakeClient.beforeGetNextBatchRange = { request ->
+      if (request.precomputing == true) {
+        // Step past the longest default backoff so each failure counts toward the limit.
+        clock.add(31, TimeUnit.SECONDS)
+        throw RuntimeException("fake precompute failed")
+      }
+    }
+
+    runTest {
+      resumedRunner.start(this)
+    }
+    resumedRunner.clearLease()
+
+    val status = getBackfillStatusAction.status(runner.backfillRunId.id)
+    assertThat(status.state).isEqualTo(BackfillState.COMPLETE)
+    with(status.partitions.single()) {
+      assertThat(state).isEqualTo(BackfillState.COMPLETE)
+      assertThat(precomputing_done).isTrue()
+      assertThat(computed_matching_record_count).isZero()
+    }
+    assertThat(status.event_logs.map { it.message })
+      .anyMatch { it.contains("completing with a partial recount after 4 consecutive errors") }
+  }
+
+  private fun narrowEndAndResume(runner: BackfillRunner, cursor: Long): BackfillRunner {
+    pause(runner)
+    runner.clearLease()
+    val response = inScope {
+      editPartitionCursorHandlerAction.get(
+        runner.backfillRunId.id, runner.partitionId.id, cursor.toString(), null, "199", "1000",
+      )
+    }
+    assertThat(response.statusCode).isEqualTo(303)
+    scope.fakeCaller(user = "molly") {
+      startBackfillAction.start(runner.backfillRunId.id, StartBackfillRequest())
+    }
+    return leaseHunter.hunt().single()
   }
 
   private fun resumeWithNarrowedEnd(cursor: Long, precomputingDelayMs: Long = 0) {
