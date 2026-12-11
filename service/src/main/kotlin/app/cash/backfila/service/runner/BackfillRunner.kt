@@ -81,6 +81,11 @@ class BackfillRunner private constructor(
 
   private var failuresSinceSuccess = 0
 
+  internal var scanFinished = false
+
+  internal var precomputingAbandoned = false
+    private set
+
   /** Backoff for all RPCs for this runner. */
   val globalBackoff = Backoff(factory.clock)
 
@@ -299,6 +304,35 @@ class BackfillRunner private constructor(
       val backoffMs = metadata.backoffSchedule[failuresSinceSuccess - 1]
       globalBackoff.addMillis(backoffMs)
       recordErrorEvent(exception, action, elapsed, backoffMs, paused = false)
+    }
+  }
+
+  internal suspend fun onPrecomputeFailure(exception: Exception, elapsed: Duration) {
+    val wouldPause = !globalBackoff.backingOff() && failuresSinceSuccess >= metadata.backoffSchedule.size
+    if (!scanFinished || !wouldPause) {
+      onRpcFailure(exception, "precomputing batch", elapsed)
+      return
+    }
+    // Pausing here would loop: on resume no batches remain and completion waits on this precompute again.
+    precomputingAbandoned = true
+    logger.warn {
+      "Completing ${logLabel()} with a partial recount due to too many consecutive precomputing failures: " +
+        "${failuresSinceSuccess + 1}"
+    }
+    factory.transacter.transaction { session ->
+      val dbRunPartition = session.load(partitionId)
+      dbRunPartition.precomputing_done = true
+      batchPrecomputer.updateProgress(dbRunPartition)
+      session.save(
+        DbEventLog(
+          backfillRunId,
+          partition_id = partitionId,
+          type = DbEventLog.Type.ERROR,
+          message = "error precomputing batch after ${elapsed.toMillis()}ms. All batches already ran, " +
+            "so completing with a partial recount after ${failuresSinceSuccess + 1} consecutive errors",
+          extra_data = ExceptionUtils.getStackTrace(exception),
+        ),
+      )
     }
   }
 
