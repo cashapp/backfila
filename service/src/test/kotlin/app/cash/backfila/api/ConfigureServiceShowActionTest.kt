@@ -106,7 +106,7 @@ class ConfigureServiceShowActionTest {
 
   @Test
   fun `first registration is scoped to the service and variant`() {
-    fun configure(service: String, variant: String, timestamp: Instant) {
+    fun configure(service: String, variant: String?, timestamp: Instant) {
       scope.fakeCaller(service = service) {
         configureServiceAction.configureService(
           ConfigureServiceRequest.Builder()
@@ -117,16 +117,16 @@ class ConfigureServiceShowActionTest {
         )
       }
       transacter.transaction { session ->
-        val dbService = queryFactory.newQuery<ServiceQuery>().registryName(service).variant(variant).uniqueResult(session)!!
+        val dbService = queryFactory.newQuery<ServiceQuery>().registryName(service).variant(variant ?: RESERVED_VARIANT).uniqueResult(session)!!
         queryFactory.newQuery<RegisteredBackfillQuery>().serviceId(dbService.id).active().uniqueResult(session)!!.created_at = timestamp
       }
     }
     val first = Instant.parse("2026-01-01T00:00:00Z")
     val otherVariant = Instant.parse("2026-02-01T00:00:00Z")
     val otherService = Instant.parse("2026-03-01T00:00:00Z")
-    configure("deep-fryer", RESERVED_VARIANT, first)
+    configure("deep-fryer", null, first)
     configure("deep-fryer", "sandbox", otherVariant)
-    configure("bakery", RESERVED_VARIANT, otherService)
+    configure("bakery", null, otherService)
 
     assertThat(getRegisteredBackfillsAction.backfills("deep-fryer", RESERVED_VARIANT).backfills.single().createdAt).isEqualTo(first)
     assertThat(getRegisteredBackfillsAction.backfills("deep-fryer", "sandbox").backfills.single().createdAt).isEqualTo(otherVariant)
