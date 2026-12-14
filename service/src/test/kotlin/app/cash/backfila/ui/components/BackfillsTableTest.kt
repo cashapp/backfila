@@ -20,7 +20,8 @@ class BackfillsTableTest {
       )
     }
 
-    assertThat(html).contains("Your recent backfills", "ExampleBackfill", "RUNNING", "25%", createdAt.toString(), "Created at")
+    assertThat(html).contains("Your recent backfills", "ExampleBackfill", "RUNNING", createdAt.toString(), "Created at")
+    assertThat(html).contains(">${"%.1f".format(25.0)}%</div>")
     assertThat(html).contains("href=\"/backfills/42\"")
     assertThat(html).doesNotContain("Backfills (Paused)", "Show deleted", "<form")
   }
