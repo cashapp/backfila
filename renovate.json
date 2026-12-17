@@ -1,10 +1,29 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", "schedule:weekly"],
-  "minimumReleaseAge": "7 days",
+  "extends": ["config:recommended"],
+  "minimumReleaseAge": "48 hours",
   "prConcurrentLimit": 10,
   "osvVulnerabilityAlerts": true,
+  "dependencyDashboardOSVVulnerabilitySummary": "all",
   "packageRules": [
+    {
+      "description": "Our own libraries (misk, okhttp, okio, wire and the like) skip the release-age wait that guards against compromised external releases.",
+      "matchPackageNames": ["app.cash.**", "com.squareup.**", "xyz.block.**"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "One PR for all minor updates and one for all patch updates, instead of one per artifact. Kotlin and jOOQ stay out of the groups because their minor updates wait for approval.",
+      "matchManagers": ["gradle", "gradle-wrapper"],
+      "matchPackageNames": ["!/^org\\.jetbrains\\.kotlin/", "!/^org\\.jooq[:.]/"],
+      "matchUpdateTypes": ["minor"],
+      "groupName": "jvm minor dependencies"
+    },
+    {
+      "matchManagers": ["gradle", "gradle-wrapper"],
+      "matchPackageNames": ["!/^org\\.jetbrains\\.kotlin/", "!/^org\\.jooq[:.]/"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "jvm patch dependencies"
+    },
     {
       "description": "Workflow actions are pinned in .github/workflows/actions.lock, which only `gh actions-lock` can regenerate. A Renovate bump would leave the lock stale and fail its verify check.",
       "matchManagers": ["github-actions"],
