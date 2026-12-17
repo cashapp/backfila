@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "minimumReleaseAge": "48 hours",
+  "prConcurrentLimit": 10,
+  "osvVulnerabilityAlerts": true,
+  "dependencyDashboardOSVVulnerabilitySummary": "all",
+  "packageRules": [
+    {
+      "description": "Our own libraries (misk, okhttp, okio, wire and the like) skip the release-age wait that guards against compromised external releases.",
+      "matchPackageNames": ["app.cash.**", "com.squareup.**", "xyz.block.**"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "One PR for all minor updates and one for all patch updates, instead of one per artifact. Kotlin and jOOQ stay out of the groups because their minor updates wait for approval.",
+      "matchManagers": ["gradle", "gradle-wrapper"],
+      "matchPackageNames": ["!/^org\\.jetbrains\\.kotlin/", "!/^org\\.jooq[:.]/"],
+      "matchUpdateTypes": ["minor"],
+      "groupName": "jvm minor dependencies"
+    },
+    {
+      "matchManagers": ["gradle", "gradle-wrapper"],
+      "matchPackageNames": ["!/^org\\.jetbrains\\.kotlin/", "!/^org\\.jooq[:.]/"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "jvm patch dependencies"
+    },
+    {
+      "description": "Workflow actions are pinned in .github/workflows/actions.lock, which only `gh actions-lock` can regenerate. A Renovate bump would leave the lock stale and fail its verify check.",
+      "matchManagers": ["github-actions"],
+      "enabled": false
+    },
+    {
+      "description": "Major updates to published dependencies reach every consumer of the client libraries. Open them only when approved on the Dependency Dashboard.",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "A minor Kotlin or jOOQ release changes what consumers need (Kotlin metadata, jOOQ's minimum Java version), so it waits for approval like a major one, and moves in step with misk.",
+      "matchPackageNames": ["/^org\\.jetbrains\\.kotlin/", "/^org\\.jooq[:.]/"],
+      "matchUpdateTypes": ["minor"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}
