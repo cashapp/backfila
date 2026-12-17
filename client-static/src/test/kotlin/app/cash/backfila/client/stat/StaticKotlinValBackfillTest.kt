@@ -5,7 +5,7 @@ import app.cash.backfila.client.PrepareBackfillConfig
 import app.cash.backfila.embedded.Backfila
 import app.cash.backfila.embedded.createDryRun
 import app.cash.backfila.embedded.createWetRun
-import javax.inject.Inject
+import jakarta.inject.Inject
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
 import okio.ByteString.Companion.encodeUtf8
@@ -84,6 +84,20 @@ class StaticKotlinValBackfillTest {
     run.batchSize = 3
     run.execute()
     assertThat(run.backfill.backfilledSauces).hasSize(8)
+  }
+
+  @Test
+  fun `precompute advances the cursor past keys that do not sort as bytes`() {
+    // Keys are serialized as decimal strings, so the batch ending at "10" sorts before the one
+    // ending at "8" as bytes. The cursor has to follow batch order, not byte order.
+    val run = backfila.createWetRun<SaucesBackfill>()
+    run.batchSize = 2
+    run.scanSize = 10
+
+    run.precomputeRemaining()
+
+    assertThat(run.precomputeMatchingCount).isEqualTo(10L)
+    assertThat(run.precomputeScannedCount).isEqualTo(10L)
   }
 
   @Test

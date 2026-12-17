@@ -13,6 +13,7 @@ dependencies {
   implementation(libs.apacheCommonsLang3)
   implementation(libs.guava)
   implementation(libs.guice)
+  implementation(libs.jakartaInject)
   implementation(libs.jacksonDatabind)
   implementation(libs.jacksonDataformatYaml)
   implementation(libs.jacksonJsr310)
@@ -22,6 +23,7 @@ dependencies {
   implementation(libs.jettyServlet)
   implementation(libs.jettyWebsocketServlet)
   implementation(libs.jettyWebsocketServer)
+  implementation(libs.javaxInject)
   implementation(libs.kotlinStdLib)
   implementation(libs.kotlinReflection)
   implementation(libs.kotlinxCoroutines)
@@ -85,6 +87,23 @@ wire {
   kotlin {
     javaInterop = true
   }
+}
+
+// DeclarativeSchemaTest diffs the declarative schema against the versioned files with the
+// Hermit-pinned Spirit in bin/.
+tasks.named<Test>("test") {
+  systemProperty("backfila.spirit", rootProject.file("bin/spirit").absolutePath)
+}
+
+// Rewrites the declarative schema (one CREATE TABLE per table) from the versioned files in
+// src/main/resources/migrations. DeclarativeSchemaTest fails until the two agree. Needs the same
+// MySQL 8 server on localhost:3306 that the tests use.
+tasks.register<JavaExec>("regenerateDeclarativeSchema") {
+  group = "build"
+  description = "Regenerates src/main/resources/mysql/schema/backfila from the versioned files."
+  classpath = sourceSets["test"].runtimeClasspath
+  mainClass.set("app.cash.backfila.service.persistence.RegenerateDeclarativeSchemaKt")
+  args(layout.projectDirectory.dir("src/main/resources/mysql/schema/backfila").asFile.path)
 }
 
 val jar by tasks.getting(Jar::class) {

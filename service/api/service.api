@@ -201,27 +201,29 @@ public final class app/cash/backfila/dashboard/CreateBackfillAction : misk/web/a
 public final class app/cash/backfila/dashboard/EditPartitionCursorAction : misk/web/actions/WebAction {
 	public static final field Companion Lapp/cash/backfila/dashboard/EditPartitionCursorAction$Companion;
 	public fun <init> (Lapp/cash/backfila/dashboard/GetBackfillStatusAction;Lapp/cash/backfila/ui/components/DashboardPageLayout;)V
-	public final fun get (JLjava/lang/String;)Lmisk/web/Response;
+	public final fun get (JJ)Lmisk/web/Response;
 }
 
 public final class app/cash/backfila/dashboard/EditPartitionCursorAction$Companion {
-	public final fun path (JLjava/lang/String;)Ljava/lang/String;
+	public final fun path (JJ)Ljava/lang/String;
 }
 
 public final class app/cash/backfila/dashboard/EditPartitionCursorHandlerAction : misk/web/actions/WebAction {
 	public static final field Companion Lapp/cash/backfila/dashboard/EditPartitionCursorHandlerAction$Companion;
-	public fun <init> (Lapp/cash/backfila/dashboard/GetBackfillStatusAction;Lmisk/hibernate/Transacter;Lmisk/hibernate/Query$Factory;Lmisk/scope/ActionScoped;Lapp/cash/backfila/ui/components/DashboardPageLayout;)V
-	public final fun get (JLjava/lang/String;)Lmisk/web/Response;
+	public fun <init> (Lapp/cash/backfila/dashboard/GetBackfillStatusAction;Lmisk/hibernate/Transacter;Lmisk/hibernate/Query$Factory;Lapp/cash/backfila/ui/components/DashboardPageLayout;)V
+	public final fun get (JJLjava/lang/String;Ljava/lang/String;)Lmisk/web/Response;
+	public static synthetic fun get$default (Lapp/cash/backfila/dashboard/EditPartitionCursorHandlerAction;JJLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lmisk/web/Response;
 }
 
 public final class app/cash/backfila/dashboard/EditPartitionCursorHandlerAction$Companion {
-	public final fun path (JLjava/lang/String;)Ljava/lang/String;
+	public final fun path (JJ)Ljava/lang/String;
 }
 
 public final class app/cash/backfila/dashboard/GetBackfillRunsAction : misk/web/actions/WebAction {
 	public fun <init> (Lmisk/hibernate/Transacter;Lmisk/hibernate/Query$Factory;)V
 	public final fun backfillRuns (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Lapp/cash/backfila/dashboard/GetBackfillRunsResponse;
 	public static synthetic fun backfillRuns$default (Lapp/cash/backfila/dashboard/GetBackfillRunsAction;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lapp/cash/backfila/dashboard/GetBackfillRunsResponse;
+	public final fun recentBackfills (Ljava/lang/String;)Ljava/util/List;
 }
 
 public final class app/cash/backfila/dashboard/GetBackfillRunsResponse {
@@ -406,14 +408,18 @@ public final class app/cash/backfila/dashboard/RangeCloneType : java/lang/Enum {
 }
 
 public final class app/cash/backfila/dashboard/RegisteredBackfill {
-	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/time/Instant;Ljava/time/Instant;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lapp/cash/backfila/dashboard/RegisteredBackfill;
-	public static synthetic fun copy$default (Lapp/cash/backfila/dashboard/RegisteredBackfill;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lapp/cash/backfila/dashboard/RegisteredBackfill;
+	public final fun component3 ()Ljava/time/Instant;
+	public final fun component4 ()Ljava/time/Instant;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/time/Instant;Ljava/time/Instant;)Lapp/cash/backfila/dashboard/RegisteredBackfill;
+	public static synthetic fun copy$default (Lapp/cash/backfila/dashboard/RegisteredBackfill;Ljava/lang/String;Ljava/util/List;Ljava/time/Instant;Ljava/time/Instant;ILjava/lang/Object;)Lapp/cash/backfila/dashboard/RegisteredBackfill;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCreatedAt ()Ljava/time/Instant;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getParameterNames ()Ljava/util/List;
+	public final fun getUpdatedAt ()Ljava/time/Instant;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -632,8 +638,10 @@ public abstract interface class app/cash/backfila/dashboard/ViewLogsUrlProvider 
 }
 
 public final class app/cash/backfila/service/BackfilaConfig : misk/config/Config {
-	public fun <init> (Ljava/lang/Integer;Lmisk/jdbc/DataSourceClustersConfig;Lmisk/slack/SlackConfig;Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/Integer;Lmisk/jdbc/DataSourceClustersConfig;Lmisk/slack/SlackConfig;Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/Integer;Lmisk/jdbc/DataSourceClustersConfig;Lmisk/slack/SlackConfig;Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/Integer;Lmisk/jdbc/DataSourceClustersConfig;Lmisk/slack/SlackConfig;Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;Lapp/cash/backfila/service/BackfilaMcpConfig;)V
+	public synthetic fun <init> (Ljava/lang/Integer;Lmisk/jdbc/DataSourceClustersConfig;Lmisk/slack/SlackConfig;Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;Lapp/cash/backfila/service/BackfilaMcpConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/Integer;
 	public final fun component2 ()Lmisk/jdbc/DataSourceClustersConfig;
 	public final fun component3 ()Lmisk/slack/SlackConfig;
@@ -642,17 +650,38 @@ public final class app/cash/backfila/service/BackfilaConfig : misk/config/Config
 	public final fun component6 ()I
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/Integer;Lmisk/jdbc/DataSourceClustersConfig;Lmisk/slack/SlackConfig;Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;)Lapp/cash/backfila/service/BackfilaConfig;
+	public final fun component9 ()Lapp/cash/backfila/service/BackfilaMcpConfig;
+	public final synthetic fun copy (Ljava/lang/Integer;Lmisk/jdbc/DataSourceClustersConfig;Lmisk/slack/SlackConfig;Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;)Lapp/cash/backfila/service/BackfilaConfig;
+	public final fun copy (Ljava/lang/Integer;Lmisk/jdbc/DataSourceClustersConfig;Lmisk/slack/SlackConfig;Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;Lapp/cash/backfila/service/BackfilaMcpConfig;)Lapp/cash/backfila/service/BackfilaConfig;
 	public static synthetic fun copy$default (Lapp/cash/backfila/service/BackfilaConfig;Ljava/lang/Integer;Lmisk/jdbc/DataSourceClustersConfig;Lmisk/slack/SlackConfig;Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lapp/cash/backfila/service/BackfilaConfig;
+	public static synthetic fun copy$default (Lapp/cash/backfila/service/BackfilaConfig;Ljava/lang/Integer;Lmisk/jdbc/DataSourceClustersConfig;Lmisk/slack/SlackConfig;Ljava/lang/String;IILjava/lang/String;Ljava/lang/String;Lapp/cash/backfila/service/BackfilaMcpConfig;ILjava/lang/Object;)Lapp/cash/backfila/service/BackfilaConfig;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBackfill_runner_threads ()Ljava/lang/Integer;
 	public final fun getBatch_queue_thread_multiplier ()I
 	public final fun getData_source_clusters ()Lmisk/jdbc/DataSourceClustersConfig;
+	public final fun getMcp ()Lapp/cash/backfila/service/BackfilaMcpConfig;
 	public final fun getMinimum_batches_per_get_next_batch_call ()I
 	public final fun getSlack ()Lmisk/slack/SlackConfig;
 	public final fun getSupport_button_label ()Ljava/lang/String;
 	public final fun getSupport_button_url ()Ljava/lang/String;
 	public final fun getWeb_url_root ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class app/cash/backfila/service/BackfilaMcpConfig : misk/config/Config {
+	public fun <init> ()V
+	public fun <init> (ZLjava/lang/String;Z)V
+	public synthetic fun <init> (ZLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun copy (ZLjava/lang/String;Z)Lapp/cash/backfila/service/BackfilaMcpConfig;
+	public static synthetic fun copy$default (Lapp/cash/backfila/service/BackfilaMcpConfig;ZLjava/lang/String;ZILjava/lang/Object;)Lapp/cash/backfila/service/BackfilaMcpConfig;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnabled ()Z
+	public final fun getRead_only ()Z
+	public final fun getServer_name ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1013,7 +1042,7 @@ public abstract interface class app/cash/backfila/service/persistence/RunPartiti
 	public abstract fun backfillRunIdIn (Ljava/util/Collection;)Lapp/cash/backfila/service/persistence/RunPartitionQuery;
 	public abstract fun leaseExpiresAtBefore (Ljava/time/Instant;)Lapp/cash/backfila/service/persistence/RunPartitionQuery;
 	public abstract fun orderByName ()Lapp/cash/backfila/service/persistence/RunPartitionQuery;
-	public abstract fun partitionId (J)Lapp/cash/backfila/service/persistence/RunPartitionQuery;
+	public abstract fun partitionId (Lmisk/hibernate/Id;)Lapp/cash/backfila/service/persistence/RunPartitionQuery;
 	public abstract fun runState (Lapp/cash/backfila/service/persistence/BackfillState;)Lapp/cash/backfila/service/persistence/RunPartitionQuery;
 }
 
@@ -1350,6 +1379,7 @@ public final class app/cash/backfila/ui/components/BackfillSearchFormKt {
 }
 
 public final class app/cash/backfila/ui/components/BackfillsTableKt {
+	public static final fun BackfillsTable (Lkotlinx/html/TagConsumer;Ljava/util/List;Ljava/lang/String;)V
 	public static final fun BackfillsTable (Lkotlinx/html/TagConsumer;ZLjava/util/List;Z)V
 	public static synthetic fun BackfillsTable$default (Lkotlinx/html/TagConsumer;ZLjava/util/List;ZILjava/lang/Object;)V
 }
@@ -1521,7 +1551,7 @@ public final class app/cash/backfila/ui/pages/BackfillShowAction$DescriptionList
 public final class app/cash/backfila/ui/pages/IndexAction : misk/web/actions/WebAction {
 	public static final field Companion Lapp/cash/backfila/ui/pages/IndexAction$Companion;
 	public static final field PATH Ljava/lang/String;
-	public fun <init> (Lapp/cash/backfila/service/BackfilaConfig;Lapp/cash/backfila/ui/actions/ServiceDataHelper;Lapp/cash/backfila/ui/components/DashboardPageLayout;Lmisk/scope/ActionScoped;)V
+	public fun <init> (Lapp/cash/backfila/dashboard/GetBackfillRunsAction;Lapp/cash/backfila/ui/components/DashboardPageLayout;Lmisk/scope/ActionScoped;)V
 	public final fun get (Ljava/lang/String;)Ljava/lang/String;
 }
 

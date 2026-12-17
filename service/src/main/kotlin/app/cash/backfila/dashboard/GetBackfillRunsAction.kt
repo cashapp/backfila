@@ -7,8 +7,8 @@ import app.cash.backfila.service.persistence.DbBackfillRun
 import app.cash.backfila.service.persistence.DbRegisteredBackfill
 import app.cash.backfila.service.persistence.RegisteredBackfillQuery
 import app.cash.backfila.service.persistence.ServiceQuery
+import jakarta.inject.Inject
 import java.time.Instant
-import javax.inject.Inject
 import misk.exceptions.BadRequestException
 import misk.hibernate.Id
 import misk.hibernate.Query
@@ -68,6 +68,32 @@ class GetBackfillRunsAction @Inject constructor(
       showDeleted = show_deleted,
     )
     return search(service, variant, pagination_token, filterArgs)
+  }
+
+  /** The newest non-deleted runs created by this exact user, across services and states. */
+  fun recentBackfills(user: String): List<UiBackfillRun> {
+    if (user.isBlank()) return emptyList()
+
+    return transacter.transaction { session ->
+      val runs = queryFactory.newQuery<BackfillRunQuery>()
+        .createdByUser(user)
+        .notSoftDeleted()
+        .orderByIdDesc()
+        .apply { maxRows = 10 }
+        .list(session)
+      if (runs.isEmpty()) return@transaction emptyList()
+
+      val summaries = partitionSummary(session, runs)
+      val registered = registeredBackfills(session, runs)
+      runs.map { run ->
+        dbToUi(
+          session,
+          run,
+          summaries[run.id] ?: PartitionSummary(false, 0, 0),
+          registered.getValue(run.registered_backfill_id),
+        )
+      }
+    }
   }
 
   private fun search(

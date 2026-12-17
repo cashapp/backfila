@@ -1,14 +1,22 @@
 package app.cash.backfila.client.jooq
 
+import app.cash.backfila.client.internal.BackfillOperatorFactory
 import app.cash.backfila.client.jooq.config.ClientJooqTestingModule
+import app.cash.backfila.client.jooq.config.CompoundKey
 import app.cash.backfila.client.jooq.config.IdRecorder
 import app.cash.backfila.client.jooq.config.JooqDBIdentifier
 import app.cash.backfila.client.jooq.config.JooqMenuTestBackfill
 import app.cash.backfila.client.jooq.config.JooqTransacter
+import app.cash.backfila.client.jooq.config.JooqWidgetCompoundKeyBackfill
+import app.cash.backfila.client.jooq.gen.tables.references.MENU
+import app.cash.backfila.client.jooq.gen.tables.references.WIDGETS
 import app.cash.backfila.client.testing.assertThat as testingAssertThat
 import app.cash.backfila.embedded.Backfila
 import app.cash.backfila.embedded.BackfillRun
-import javax.inject.Inject
+import app.cash.backfila.protos.clientservice.GetNextBatchRangeRequest
+import app.cash.backfila.protos.clientservice.PrepareBackfillRequest
+import jakarta.inject.Inject
+import kotlin.reflect.jvm.jvmName
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
 import misk.time.FakeClock
@@ -46,6 +54,9 @@ class MiskJooqBackfillTests {
 
   @Inject
   private lateinit var tokenGenerator: TokenGenerator
+
+  @Inject
+  private lateinit var operatorFactory: BackfillOperatorFactory
 
   @ParameterizedTest(name = "empty table test - {0}")
   @MethodSource("app.cash.backfila.client.jooq.MiskJooqBackfillTestProviders#emptyTable")
@@ -191,6 +202,104 @@ class MiskJooqBackfillTests {
     assertThat(run.backfill.idsRanWet).isEmpty()
   }
 
+  @Test
+  fun sparseMatchesStayWithinRawScanWindows() {
+    val matchingPositions = listOf(0, 1, 8, 11)
+    val rawKeys = transacter.transaction("sparseMatchesStayWithinRawScanWindows") { session ->
+      (0 until 12).map { position ->
+        session.newRecord(MENU)
+          .apply {
+            name = if (position in matchingPositions) "chicken" else "beef"
+          }.let {
+            it.store()
+            it.id!!
+          }
+      }
+    }
+    val expectedMatchingKeys = matchingPositions.map(rawKeys::get)
+    val run = backfila.createDryRun(
+      JooqMenuTestBackfill::class,
+      emptyMap(),
+      null,
+      null,
+    ).apply {
+      batchSize = 2
+      scanSize = 4
+      computeCountLimit = 10
+    }
+
+    val batches = run.singleScan().batches
+
+    assertThat(batches).hasSize(4)
+    assertThat(batches).allMatch { it.scanned_record_count <= run.scanSize }
+    // Batches: [0..1] full match, [2..3] empty tail, [4..7] empty window, and
+    // [8..11] sparse full match.
+    assertThat(batches.map { it.scanned_record_count }).containsExactly(2L, 2L, 4L, 4L)
+    assertThat(batches.map { it.matching_record_count }).containsExactly(2L, 0L, 0L, 2L)
+    // The first window's empty tail starts after the preceding matching batch.
+    assertThat(batches[1].batch_range.start.utf8()).isEqualTo(rawKeys[2].toString())
+    assertThat(batches[1].batch_range.end.utf8()).isEqualTo(rawKeys[3].toString())
+    // The entirely empty second window still advances the raw cursor.
+    assertThat(batches[2].batch_range.start.utf8()).isEqualTo(rawKeys[4].toString())
+    assertThat(batches[2].batch_range.end.utf8()).isEqualTo(rawKeys[7].toString())
+
+    run.scanRemaining()
+    run.runAllScanned()
+
+    assertThat(run.backfill.idsRanDry).containsExactlyElementsOf(expectedMatchingKeys)
+  }
+
+  @Test
+  fun compoundKeySparseMatchesStayWithinRawScanWindows() {
+    val matchingPositions = listOf(0, 1, 8, 9, 10, 11)
+    val rawKeys = transacter.transaction("compoundKeySparseMatchesStayWithinRawScanWindows") { session ->
+      (0 until 12).map { position ->
+        session.newRecord(WIDGETS)
+          .apply {
+            name = if (position in matchingPositions) "chicken" else "beef"
+            manufacturerToken = when (position) {
+              in 0..1 -> "token1 - select for backfill"
+              in 2..7 -> "token2 - not select for backfill"
+              else -> "token3 - select for backfill"
+            }
+            createdAtMs = clock.instant().toEpochMilli() + position / 2
+            widgetToken = "widget-${position.toString().padStart(2, '0')}".encodeToByteArray()
+          }.let {
+            it.store()
+            CompoundKey.recordToKey(it)
+          }
+      }
+    }
+    val expectedMatchingKeys = matchingPositions.map(rawKeys::get)
+    val run = backfila.createDryRun(
+      JooqWidgetCompoundKeyBackfill::class,
+      emptyMap(),
+      null,
+      null,
+    ).apply {
+      batchSize = 2
+      scanSize = 4
+      computeCountLimit = 10
+    }
+
+    val batches = run.singleScan().batches
+
+    assertThat(batches).hasSize(5)
+    assertThat(batches).allMatch { it.scanned_record_count <= run.scanSize }
+    assertThat(batches.map { it.scanned_record_count }).containsExactly(2L, 2L, 4L, 2L, 2L)
+    assertThat(batches.map { it.matching_record_count }).containsExactly(2L, 0L, 0L, 2L, 2L)
+    assertThat(batches[1].batch_range.start.utf8()).isEqualTo(rawKeys[2].toString())
+    assertThat(batches[1].batch_range.end.utf8()).isEqualTo(rawKeys[3].toString())
+    assertThat(batches[2].batch_range.start.utf8()).isEqualTo(rawKeys[4].toString())
+    assertThat(batches[2].batch_range.end.utf8()).isEqualTo(rawKeys[7].toString())
+    assertThat(batches.last().batch_range.end.utf8()).isEqualTo(rawKeys[11].toString())
+
+    run.scanRemaining()
+    run.runAllScanned()
+
+    assertThat(run.backfill.idsRanDry).containsExactlyElementsOf(expectedMatchingKeys)
+  }
+
   @ParameterizedTest(name = "precomputingIgnoresBatchSize test - {0}")
   @MethodSource("app.cash.backfila.client.jooq.MiskJooqBackfillTestProviders#createSome")
   fun <K : Any, BackfillType : IdRecorder<K, *>> precomputingIgnoresBatchSize(
@@ -324,6 +433,41 @@ class MiskJooqBackfillTests {
     assertThat(wetRun.backfill.idsRanDry).isEmpty()
 
     assertThat(dryRun.backfill.idsRanDry).containsExactlyElementsOf(wetRun.backfill.idsRanWet)
+  }
+
+  @Test
+  fun expiredComputeTimeLimitStillReturnsTheFirstBatch() {
+    transacter.transaction("expiredComputeTimeLimitStillReturnsTheFirstBatch") { session ->
+      repeat(3) {
+        session.newRecord(MENU).apply { name = "chicken" }.store()
+      }
+    }
+    val operator = operatorFactory.create(JooqMenuTestBackfill::class.jvmName)
+    val prepareResponse = operator.prepareBackfill(
+      PrepareBackfillRequest.Builder()
+        .backfill_name(operator.name())
+        .dry_run(true)
+        .build(),
+    )
+    val partition = prepareResponse.partitions.single()
+
+    val response = operator.getNextBatchRange(
+      GetNextBatchRangeRequest.Builder()
+        .backfill_id("expired-compute-time-limit")
+        .partition_name(partition.partition_name)
+        .backfill_range(partition.backfill_range)
+        .parameters(prepareResponse.parameters)
+        .batch_size(10L)
+        .scan_size(100L)
+        .compute_count_limit(10L)
+        .compute_time_limit_ms(0L)
+        .precomputing(false)
+        .dry_run(true)
+        .build(),
+    )
+
+    assertThat(response.batches).isNotEmpty()
+    assertThat(response.batches.first().matching_record_count).isEqualTo(3L)
   }
 
   @Test

@@ -15,12 +15,12 @@ jobs:
 
     steps:
       - name: Checkout the repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v3.7.0
 
-      - name: Set up Python 3.8
-        uses: actions/setup-python@v2
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5.6.0
         with:
-          python-version: 3.8
+          python-version: "3.12"
 
       - name: Hermit
         run: ./bin/hermit env -r >> $GITHUB_ENV
@@ -35,7 +35,7 @@ jobs:
 
       - name: Deploy 🚀
         if: success() && github.ref == 'refs/heads/master'
-        uses: JamesIves/github-pages-deploy-action@releases/v3
+        uses: JamesIves/github-pages-deploy-action@3.7.1
         with:
           GITHUB_TOKEN: ${{ secrets.GH_CLIPPY_TOKEN }}
           BRANCH: gh-pages # The branch the action should deploy to.

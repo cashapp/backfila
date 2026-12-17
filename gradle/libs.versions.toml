@@ -9,7 +9,7 @@ ktlint = "0.47.1"
 misk = "2026.05.30.235949-9f75c59"
 okhttp = "5.3.2"
 sqldelight = "2.2.1"
-wire = "6.4.0"
+wire = "7.2.1"
 
 [libraries]
 apacheCommonsLang3 = { module = "org.apache.commons:commons-lang3", version = "3.12.0" }
@@ -24,6 +24,7 @@ buildConfigPlugin = { module = "com.github.gmazzo:gradle-buildconfig-plugin", ve
 dokkaGradlePlugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version = "2.0.0" }
 guava = { module = "com.google.guava:guava", version = "33.6.0-jre" }
 guice = { module = "com.google.inject:guice", version = "6.0.0" }
+jakartaInject = { module = "jakarta.inject:jakarta.inject-api", version = "2.0.1" }
 jCommander = { module = "com.beust:jcommander", version = "1.72" }
 jacksonDatabind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
 jacksonDataformatYaml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml", version.ref = "jackson" }
@@ -33,6 +34,7 @@ jettyServer = { module = "org.eclipse.jetty:jetty-server", version.ref = "jetty"
 jettyServlet = { module = "org.eclipse.jetty:jetty-servlet", version.ref = "jetty" }
 jettyWebsocketServer = { module = "org.eclipse.jetty.websocket:websocket-jetty-server", version.ref = "jetty" }
 jettyWebsocketServlet = { module = "org.eclipse.jetty.websocket:websocket-servlet", version.ref = "jetty" }
+javaxInject = { module = "javax.inject:javax.inject", version = "1" }
 junitApi = { module = "org.junit.jupiter:junit-jupiter-api", version = "5.14.4" }
 junitEngine = { module = "org.junit.jupiter:junit-jupiter-engine", version = "5.14.4" }
 junitParams = { module = "org.junit.jupiter:junit-jupiter-params", version = "5.14.4" }
@@ -64,6 +66,7 @@ kotlinAllOpenPlugin = { module = "org.jetbrains.kotlin:kotlin-allopen", version.
 kotlinGradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 kotlinPoet = { module = "com.squareup:kotlinpoet", version = "1.18.1" }
 kotlinReflection = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
+kotlinSerializationPlugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }
 kotlinStdLib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 kotlinTest = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlinxCoroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
@@ -83,6 +86,7 @@ miskHotwire = { module = "com.squareup.misk:misk-hotwire", version.ref = "misk" 
 miskJdbc = { module = "com.squareup.misk:misk-jdbc", version.ref = "misk" }
 miskInject = { module = "com.squareup.misk:misk-inject", version.ref = "misk" }
 miskLogging = { module = "com.squareup.misk:misk-logging", version.ref = "misk" }
+miskMcp = { module = "com.squareup.misk:misk-mcp", version.ref = "misk" }
 miskMetrics = { module = "com.squareup.misk:misk-metrics", version.ref = "misk" }
 miskMetricsPrometheus = { module = "com.squareup.misk:misk-prometheus", version.ref = "misk" }
 miskService = { module = "com.squareup.misk:misk-service", version.ref = "misk" }
