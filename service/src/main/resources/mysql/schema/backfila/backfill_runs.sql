@@ -19,5 +19,6 @@ CREATE TABLE `backfill_runs` (
   `extra_sleep_ms` bigint NOT NULL DEFAULT '0',
   `deleted_at` timestamp(3) NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  KEY `idx_service_id` (`service_id`)
+  KEY `idx_service_id` (`service_id`),
+  KEY `idx_created_by_user_id` (`created_by_user`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

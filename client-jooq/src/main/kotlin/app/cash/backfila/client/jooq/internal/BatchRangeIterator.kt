@@ -22,6 +22,7 @@ class BatchRangeIterator<K, Param : Any>(
 
   private val timeElapsed: () -> Boolean
   private var nextRange: NextRange<K>
+  private var computedBatch = false
   init {
     timeElapsed =
       if (request.compute_time_limit_ms == null) { { false } } else timer(request.compute_time_limit_ms)
@@ -34,7 +35,7 @@ class BatchRangeIterator<K, Param : Any>(
   }
 
   override fun computeNext(): GetNextBatchRangeResponse.Batch? {
-    if (timeElapsed() || request.backfill_range.start == null) return endOfData()
+    if (request.backfill_range.start == null || (computedBatch && timeElapsed())) return endOfData()
     val keyRange = when (val next = nextRange) {
       is NextRange.WithinWindow -> next.range
       is NextRange.NeedsNewWindow ->
@@ -50,6 +51,7 @@ class BatchRangeIterator<K, Param : Any>(
     } else {
       NextRange.WithinWindow(keyRange.nextRangeFor(end))
     }
+    computedBatch = true
     return GetNextBatchRangeResponse.Batch.Builder()
       .batch_range(jooqBackfill.buildKeyRange(start, end))
       .scanned_record_count(scannedCount.toLong())
