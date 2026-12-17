@@ -1,0 +1,25 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "schedule:weekly"],
+  "minimumReleaseAge": "7 days",
+  "prConcurrentLimit": 10,
+  "osvVulnerabilityAlerts": true,
+  "packageRules": [
+    {
+      "description": "Workflow actions are pinned in .github/workflows/actions.lock, which only `gh actions-lock` can regenerate. A Renovate bump would leave the lock stale and fail its verify check.",
+      "matchManagers": ["github-actions"],
+      "enabled": false
+    },
+    {
+      "description": "Major updates to published dependencies reach every consumer of the client libraries. Open them only when approved on the Dependency Dashboard.",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "A minor Kotlin or jOOQ release changes what consumers need (Kotlin metadata, jOOQ's minimum Java version), so it waits for approval like a major one, and moves in step with misk.",
+      "matchPackageNames": ["/^org\\.jetbrains\\.kotlin/", "/^org\\.jooq[:.]/"],
+      "matchUpdateTypes": ["minor"],
+      "dependencyDashboardApproval": true
+    }
+  ]
+}
