@@ -142,9 +142,14 @@ class DbBackfillRun() : DbUnsharded<DbBackfillRun>, DbTimestampedEntity {
 
     this.state = state
     // Set the state of all the partitions that are not complete
+    val resetProgress = if (state == BackfillState.RUNNING) {
+      ", precompute_idle_since = null, execution_idle_since = null"
+    } else {
+      ""
+    }
     val query = session.hibernateSession.createQuery(
       "update DbRunPartition " +
-        "set run_state = :newState, version = version + 1 " +
+        "set run_state = :newState, version = version + 1$resetProgress " +
         "where backfill_run_id = :runId and run_state <> :completed",
     )
     query.setParameter("runId", id)

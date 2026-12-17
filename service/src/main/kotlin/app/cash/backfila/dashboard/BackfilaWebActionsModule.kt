@@ -16,6 +16,7 @@ class BackfilaWebActionsModule() : KAbstractModule() {
     install(WebActionModule.create<GetBackfillRunsAction>())
     install(WebActionModule.create<GetServiceDetailsAction>())
     install(WebActionModule.create<GetBackfillStatusAction>())
+    install(WebActionModule.create<GetStalledBackfillsAction>())
     install(WebActionModule.create<UpdateBackfillAction>())
     install(WebActionModule.create<ViewLogsAction>())
     install(WebActionModule.create<ViewDashboardAction>())

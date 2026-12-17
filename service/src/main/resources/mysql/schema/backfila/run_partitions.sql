@@ -20,7 +20,10 @@ CREATE TABLE `run_partitions` (
   `backfilled_matching_record_count` bigint NOT NULL DEFAULT '0',
   `scanned_records_per_minute` bigint DEFAULT NULL,
   `matching_records_per_minute` bigint DEFAULT NULL,
+  `precompute_idle_since` timestamp(3) NULL DEFAULT NULL,
+  `execution_idle_since` timestamp(3) NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `unq_backfill_run_id_partition_name` (`backfill_run_id`,`partition_name`),
-  KEY `idx_run_state_lease_expires_at` (`run_state`,`lease_expires_at`)
+  KEY `idx_run_state_lease_expires_at` (`run_state`,`lease_expires_at`),
+  KEY `idx_run_state_id` (`run_state`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
