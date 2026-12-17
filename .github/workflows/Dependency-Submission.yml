@@ -1,0 +1,33 @@
+name: Dependency Submission
+
+# Sends the resolved Gradle dependency graph to GitHub, so Dependabot alerts cover the JVM
+# dependencies (including transitive ones) that GitHub cannot read from the version catalog.
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dependency-submission:
+    name: Submit Gradle dependencies
+    if: ${{ github.repository == 'cashapp/backfila' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3.7.0
+        with:
+          persist-credentials: false
+
+      - name: Hermit
+        run: ./bin/hermit env -r >> $GITHUB_ENV
+
+      - name: Generate and submit dependency graph
+        uses: gradle/actions/dependency-submission@v6.4.1
+        with:
+          cache-provider: basic
